@@ -241,15 +241,19 @@ from replay sampling through the target-network update. Phase times are parts
 of training time. The JSON also records validation and action execution counts
 and times, action masks where available, replay weights, and structural changes.
 
-For historical experiments organized by variant, run:
+### Summarizing repeated runs
+
+Group the text reports by variant under a results directory (for example,
+`results/CARL/` and `results/CARL-FS/`). To compute per-variant means and
+sample standard deviations, run:
 
 ```bash
-python experiments/analyze_histories.py "/path/to/results" --output checkpoints/historical_analysis
+python experiments/analyze_histories.py results --output checkpoints/summary
 ```
 
-The analyzer uses the curated variant directories and joins optional supplementary
-histories in `Dokimes` by checkpoint filename. It checks overlapping metrics and
-records auxiliary discrepancies separately. Aggregates count each checkpoint once.
+If training histories are stored separately from the final test reports, pass
+their directory with `--history-dir`. Reports are matched by checkpoint filename,
+and each checkpoint contributes once to the aggregate.
 
 ## Repository structure
 

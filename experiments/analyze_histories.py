@@ -69,13 +69,17 @@ def parse(path):
     return key, training, seed[1] if seed else "", rows
 
 
-def analyze(root, output):
+def analyze(root, output, history_dir=None):
     # Auxiliary reports are considered only if a curated variant names their checkpoint.
     supplemental = defaultdict(list)
-    for path in sorted((root / "Dokimes").glob("results_*.txt")):
-        checkpoint = re.search(r"^Checkpoint: (.+)$", path.read_text(), re.M)
-        if checkpoint:
-            supplemental[Path(checkpoint[1].strip()).name].append(path)
+    if history_dir is not None:
+        if not history_dir.is_dir():
+            raise ValueError(f"History directory does not exist: {history_dir}")
+        for path in sorted(history_dir.glob("*.txt")):
+            checkpoint = re.search(r"^Checkpoint: (.+)$", path.read_text(encoding="utf-8-sig"), re.M)
+            if checkpoint:
+                key = checkpoint[1].strip().replace("\\", "/").rsplit("/", 1)[-1]
+                supplemental[key].append(path)
     data = []
     summary = []
     discrepancies = []
@@ -87,7 +91,9 @@ def analyze(root, output):
         for key, paths in groups.items():
             metrics = {}
             seed = ""
-            for path in paths + supplemental[key]:
+            primary_files = {path.resolve() for path in paths}
+            for path in paths + [p for p in supplemental[key] if p.resolve() not in primary_files]:
+                source = str(path.relative_to(root)) if path in paths else f"history/{path.name}"
                 _, training, reported_seed, values = parse(path)
                 if seed and reported_seed and seed != reported_seed:
                     raise ValueError(f"Conflicting seeds for {key}")
@@ -97,9 +103,9 @@ def analyze(root, output):
                         if coord[:2] == ("test", "mAP50") or path in paths:
                             raise ValueError(f"Conflicting {coord} for {key} in {path}")
                         discrepancies.append((variant, key, *coord, metrics[coord], value,
-                                              str(path.relative_to(root))))
+                                              source))
                     metrics.setdefault(coord, value)
-                    data.append((variant, key, str(path.relative_to(root)), "training" if training else "test",
+                    data.append((variant, key, source, "training" if training else "test",
                                  reported_seed, *coord, value))
             for coord, value in metrics.items():
                 aggregates[coord].append(float(value))
@@ -133,7 +139,8 @@ def analyze(root, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("root", type=Path, help="Results directory containing CARL variant folders and optional Dokimes")
+    parser.add_argument("root", type=Path, help="Results directory containing one folder per CARL variant")
+    parser.add_argument("--history-dir", type=Path, help="Optional directory of supplementary training reports")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    analyze(args.root, args.output)
+    analyze(args.root, args.output, args.history_dir)

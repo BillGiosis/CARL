@@ -1,8 +1,8 @@
 seed: 0
 
 benchmark:
-  data_root: "/workspace/data/CLAD-C"
-  clad_repo_root: "/workspace/CLAD"
+  data_root: "/path/to/dataset-root"
+  clad_repo_root: "/path/to/CLAD"
 
 model:
   weights: "DEFAULT"
